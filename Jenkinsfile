@@ -221,6 +221,73 @@ pipeline {
             }
         }
     }
+	
+	
+	
+        // =====================================
+        // 8. Docker Deployment
+        // =====================================
+
+        stage('Docker Deployment') {
+            steps {
+
+                echo 'Starting Docker Deployment...'
+
+                sh '''
+                    set -e
+
+                    IMAGE="$DOCKER_IMAGE:$GIT_SHORT_SHA"
+                    CONTAINER_NAME="enterprise-order-service"
+
+                    echo "=================================="
+                    echo "Deploying Application"
+                    echo "Image: $IMAGE"
+                    echo "Container: $CONTAINER_NAME"
+                    echo "=================================="
+
+                    # 1. Pull latest image from Docker Hub
+
+                    docker pull "$IMAGE"
+
+                    # 2. Stop and remove existing container
+
+                    docker rm -f "$CONTAINER_NAME" || true
+
+                    # 3. Start new container
+
+                    docker run -d \
+                      --name "$CONTAINER_NAME" \
+                      --restart unless-stopped \
+                      -p 8080:8080 \
+                      "$IMAGE"
+
+                    # 4. Verify container status
+
+                    sleep 5
+
+                    docker ps \
+                      --filter "name=$CONTAINER_NAME"
+
+                    # 5. Verify container is running
+
+                    RUNNING=$(docker inspect \
+                      -f '{{.State.Running}}' \
+                      "$CONTAINER_NAME")
+
+                    if [ "$RUNNING" != "true" ]; then
+
+                        echo "Deployment failed!"
+
+                        docker logs "$CONTAINER_NAME"
+
+                        exit 1
+                    fi
+
+                    echo "Docker Deployment completed successfully!"
+                '''
+            }
+        }
+
 
 
     // =====================================
