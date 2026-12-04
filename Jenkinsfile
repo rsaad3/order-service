@@ -15,37 +15,23 @@ pipeline {
         stage('Checkout') {
             steps {
                 echo 'Checking out source code...'
-
                 checkout scm
-
                 sh 'git --version'
             }
         }
 
         stage('Build and Test') {
-
             steps {
-
                 echo 'Building application using Java 17'
 
                 withEnv([
                     'JAVA_HOME=/opt/java/openjdk-17',
                     'PATH+JAVA17=/opt/java/openjdk-17/bin'
                 ]) {
-
                     sh '''
-                        echo "Checking Java version..."
-
                         java -version
-
-                        echo "Checking Maven version..."
-
                         chmod +x mvnw
-
                         ./mvnw -version
-
-                        echo "Running Maven Build..."
-
                         ./mvnw -B clean verify
                     '''
                 }
@@ -53,38 +39,29 @@ pipeline {
         }
 
         stage('SonarQube Analysis') {
-                    steps {
-
-                        withSonarQubeEnv('SonarQube-Local') {
-
-                            withEnv([
-                                'JAVA_HOME=/opt/java/openjdk-17',
-                                'PATH+JAVA17=/opt/java/openjdk-17/bin'
-                            ]) {
-
-                                sh '''
-                                    ./mvnw -B sonar:sonar \
-                                      -Dsonar.projectKey=order-service \
-                                      -Dsonar.projectName="Order Service"
-                                '''
-                            }
-                        }
+            steps {
+                withSonarQubeEnv('SonarQube-Local') {
+                    withEnv([
+                        'JAVA_HOME=/opt/java/openjdk-17',
+                        'PATH+JAVA17=/opt/java/openjdk-17/bin'
+                    ]) {
+                        sh '''
+                            ./mvnw -B sonar:sonar \
+                              -Dsonar.projectKey=order-service \
+                              -Dsonar.projectName="Order Service"
+                        '''
                     }
                 }
+            }
+        }
 
         stage('Quality Gate') {
-                    steps {
-
-                        timeout(time: 5, unit: 'MINUTES') {
-
-                            waitForQualityGate(
-                                abortPipeline: true
-                            )
-                        }
-                    }
+            steps {
+                timeout(time: 5, unit: 'MINUTES') {
+                    waitForQualityGate(abortPipeline: true)
                 }
-
             }
+        }
 
         stage('Package Verification') {
             steps {
@@ -98,7 +75,6 @@ pipeline {
     }
 
     post {
-
         always {
             junit(
                 testResults: 'target/surefire-reports/*.xml',
