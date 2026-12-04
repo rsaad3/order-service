@@ -1,24 +1,41 @@
+
 pipeline {
 
     agent {
         label 'java17'
     }
 
+    environment {
+        DOCKER_IMAGE = 'rsaad3/enterprise-order-service'
+        IMAGE_VERSION = '1.0.0'
+    }
+
     options {
         timestamps()
-        timeout(time: 20, unit: 'MINUTES')
+        timeout(time: 30, unit: 'MINUTES')
         skipDefaultCheckout(true)
     }
 
     stages {
 
+        // =====================================
+        // 1. Checkout
+        // =====================================
+
         stage('Checkout') {
             steps {
                 echo 'Checking out source code...'
+
                 checkout scm
+
                 sh 'git --version'
             }
         }
+
+
+        // =====================================
+        // 2. Maven Build & Test
+        // =====================================
 
         stage('Build and Test') {
             steps {
@@ -28,80 +45,104 @@ pipeline {
                     'JAVA_HOME=/opt/java/openjdk-17',
                     'PATH+JAVA17=/opt/java/openjdk-17/bin'
                 ]) {
+
                     sh '''
                         java -version
+
                         chmod +x mvnw
+
                         ./mvnw -version
+
                         ./mvnw -B clean verify
                     '''
                 }
             }
         }
 
-        
-    stage('SonarQube Analysis') {
 
-    steps {
+        // =====================================
+        // 3. SonarQube Analysis
+        // =====================================
 
-        echo 'Starting SonarQube Analysis...'
+        stage('SonarQube Analysis') {
+            steps {
 
-        withSonarQubeEnv('SonarQube-Local') {
+                echo 'Starting SonarQube Analysis...'
 
-            withEnv([
-                'JAVA_HOME=/opt/java/openjdk',
-                'PATH+JAVA21=/opt/java/openjdk/bin',
-                'SONAR_PROJECT_JDK=/opt/java/openjdk-17'
-            ]) {
+                withSonarQubeEnv('SonarQube-Local') {
 
-                sh '''
-                    echo "Checking Java runtime for Sonar Scanner..."
+                    withEnv([
+                        'JAVA_HOME=/opt/java/openjdk',
+                        'PATH+JAVA21=/opt/java/openjdk/bin',
+                        'SONAR_PROJECT_JDK=/opt/java/openjdk-17'
+                    ]) {
 
-                    java -version
+                        sh '''
+                            echo "Checking Java runtime for Sonar Scanner..."
 
-                    echo "Running SonarQube Maven Scanner..."
+                            java -version
 
-                    ./mvnw -B \
-                      org.sonarsource.scanner.maven:sonar-maven-plugin:5.4.0.6343:sonar \
-                      -Dsonar.projectKey=order-service \
-                      -Dsonar.projectName="Order Service" \
-                      -Dsonar.java.jdkHome=$SONAR_PROJECT_JDK
-                '''
-               }
-            }
-        }
-    }
+                            echo "Running SonarQube Maven Scanner..."
 
-
-        
-stage('Quality Gate') {
-    steps {
-        timeout(time: 5, unit: 'MINUTES') {
-            script {
-                def qualityGate = waitForQualityGate()
-
-                def status = qualityGate.status
-
-                // Display result in Jenkins Build page
-                currentBuild.description =
-                    "SonarQube Quality Gate: ${status}"
-
-                if (status == 'OK') {
-                    echo "SonarQube Quality Gate PASSED"
-
-                } else {
-                    currentBuild.description =
-                        "SonarQube Quality Gate: FAILED (${status})"
-
-                    error("SonarQube Quality Gate failed: ${status}")
+                            ./mvnw -B \
+                              org.sonarsource.scanner.maven:sonar-maven-plugin:5.4.0.6343:sonar \
+                              -Dsonar.projectKey=order-service \
+                              -Dsonar.projectName="Order Service" \
+                              -Dsonar.java.jdkHome=$SONAR_PROJECT_JDK
+                        '''
+                    }
                 }
             }
         }
-    }
-}
 
+
+        // =====================================
+        // 4. Quality Gate
+        // =====================================
+
+        stage('Quality Gate') {
+            steps {
+
+                timeout(time: 5, unit: 'MINUTES') {
+
+                    script {
+
+                        def qualityGate = waitForQualityGate()
+
+                        def status = qualityGate.status
+
+                        def sonarDashboard =
+                            'http://localhost:9000/dashboard?id=order-service'
+
+                        if (status == 'OK') {
+
+                            currentBuild.description =
+                                "SonarQube Quality Gate: PASSED (OK) | Dashboard: ${sonarDashboard}"
+
+                            echo 'SonarQube Quality Gate PASSED'
+
+                        } else {
+
+                            currentBuild.description =
+                                "SonarQube Quality Gate: FAILED (${status}) | Dashboard: ${sonarDashboard}"
+
+                            error(
+                                "SonarQube Quality Gate failed: ${status}"
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+
+        // =====================================
+        // 5. Package Verification
+        // =====================================
 
         stage('Package Verification') {
             steps {
+
                 echo 'Verifying generated JAR...'
 
                 sh '''
@@ -109,10 +150,87 @@ stage('Quality Gate') {
                 '''
             }
         }
+
+
+        // =====================================
+        // 6. Docker Image Build
+        // =====================================
+
+        stage('Docker Image Build') {
+            steps {
+
+                echo 'Building Docker Image...'
+
+                script {
+
+                    env.GIT_SHORT_SHA = sh(
+                        script: 'git rev-parse --short=12 HEAD',
+                        returnStdout: true
+                    ).trim()
+
+                    echo "Git Commit: ${env.GIT_SHORT_SHA}"
+                }
+
+                sh '''
+                    docker version
+
+                    docker build --pull \
+                      -t "$DOCKER_IMAGE:$IMAGE_VERSION" \
+                      -t "$DOCKER_IMAGE:$GIT_SHORT_SHA" \
+                      .
+                '''
+
+                echo 'Docker Image Build completed!'
+            }
+        }
+
+
+        // =====================================
+        // 7. Docker Hub Push
+        // =====================================
+
+        stage('Docker Hub Push') {
+            steps {
+
+                echo 'Pushing Docker Images to Docker Hub...'
+
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'dockerhub-credentials',
+                        usernameVariable: 'DOCKER_USER',
+                        passwordVariable: 'DOCKER_TOKEN'
+                    )
+                ]) {
+
+                    sh '''
+                        set +x
+
+                        echo "$DOCKER_TOKEN" | docker login \
+                          --username "$DOCKER_USER" \
+                          --password-stdin
+
+                        trap 'docker logout >/dev/null 2>&1 || true' EXIT
+
+                        docker push "$DOCKER_IMAGE:$IMAGE_VERSION"
+
+                        docker push "$DOCKER_IMAGE:$GIT_SHORT_SHA"
+                    '''
+                }
+
+                echo 'Docker Hub Push completed successfully!'
+            }
+        }
     }
 
+
+    // =====================================
+    // Post Build Actions
+    // =====================================
+
     post {
+
         always {
+
             junit(
                 testResults: 'target/surefire-reports/*.xml',
                 allowEmptyResults: true
@@ -120,17 +238,20 @@ stage('Quality Gate') {
         }
 
         success {
+
             archiveArtifacts(
                 artifacts: 'target/*.jar',
                 fingerprint: true
             )
 
-            echo 'Build and Quality Gate passed!'
+            echo 'Build, Tests, Quality Gate and Docker Push passed!'
+
             echo 'Pipeline completed successfully!'
         }
 
         failure {
-            echo 'Pipeline failed. Check build and SonarQube results.'
+
+            echo 'Pipeline failed. Check build, SonarQube and Docker results.'
         }
     }
 }
