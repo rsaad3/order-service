@@ -39,6 +39,7 @@ pipeline {
 
         stage('Build and Test') {
             steps {
+
                 echo 'Building application using Java 17'
 
                 withEnv([
@@ -222,7 +223,6 @@ pipeline {
         }
 
 
-
         // =====================================
         // 8. Docker Deployment
         // =====================================
@@ -287,6 +287,7 @@ pipeline {
             }
         }
 
+    }
 
 
     // =====================================
