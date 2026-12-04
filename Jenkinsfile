@@ -220,10 +220,8 @@ pipeline {
                 echo 'Docker Hub Push completed successfully!'
             }
         }
-    }
-	
-	
-	
+
+
         // =====================================
         // 8. Docker Deployment
         // =====================================
@@ -245,15 +243,15 @@ pipeline {
                     echo "Container: $CONTAINER_NAME"
                     echo "=================================="
 
-                    # 1. Pull latest image from Docker Hub
+                    // Pull latest image from Docker Hub
 
                     docker pull "$IMAGE"
 
-                    # 2. Stop and remove existing container
+                    // Stop and remove existing container
 
                     docker rm -f "$CONTAINER_NAME" || true
 
-                    # 3. Start new container
+                    // Start new container
 
                     docker run -d \
                       --name "$CONTAINER_NAME" \
@@ -261,14 +259,14 @@ pipeline {
                       -p 8080:8080 \
                       "$IMAGE"
 
-                    # 4. Verify container status
+                    // Verify container status
 
                     sleep 5
 
                     docker ps \
                       --filter "name=$CONTAINER_NAME"
 
-                    # 5. Verify container is running
+                    // Verify container is running
 
                     RUNNING=$(docker inspect \
                       -f '{{.State.Running}}' \
@@ -288,6 +286,7 @@ pipeline {
             }
         }
 
+    }
 
 
     // =====================================
@@ -311,7 +310,7 @@ pipeline {
                 fingerprint: true
             )
 
-            echo 'Build, Tests, Quality Gate and Docker Push passed!'
+            echo 'Build, Tests, Quality Gate, Docker Push and Deployment passed!'
 
             echo 'Pipeline completed successfully!'
         }
