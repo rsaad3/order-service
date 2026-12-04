@@ -38,22 +38,39 @@ pipeline {
             }
         }
 
-        stage('SonarQube Analysis') {
-            steps {
-                withSonarQubeEnv('SonarQube-Local') {
-                    withEnv([
-                        'JAVA_HOME=/opt/java/openjdk-17',
-                        'PATH+JAVA17=/opt/java/openjdk-17/bin'
-                    ]) {
-                        sh '''
-                            ./mvnw -B sonar:sonar \
-                              -Dsonar.projectKey=order-service \
-                              -Dsonar.projectName="Order Service"
-                        '''
-                    }
-                }
+        
+    stage('SonarQube Analysis') {
+
+    steps {
+
+        echo 'Starting SonarQube Analysis...'
+
+        withSonarQubeEnv('SonarQube-Local') {
+
+            withEnv([
+                'JAVA_HOME=/opt/java/openjdk',
+                'PATH+JAVA21=/opt/java/openjdk/bin',
+                'SONAR_PROJECT_JDK=/opt/java/openjdk-17'
+            ]) {
+
+                sh '''
+                    echo "Checking Java runtime for Sonar Scanner..."
+
+                    java -version
+
+                    echo "Running SonarQube Maven Scanner..."
+
+                    ./mvnw -B \
+                      org.sonarsource.scanner.maven:sonar-maven-plugin:5.4.0.6343:sonar \
+                      -Dsonar.projectKey=order-service \
+                      -Dsonar.projectName="Order Service" \
+                      -Dsonar.java.jdkHome=$SONAR_PROJECT_JDK
+                '''
+               }
             }
         }
+    }
+
 
         stage('Quality Gate') {
             steps {
