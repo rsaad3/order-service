@@ -222,6 +222,7 @@ pipeline {
         }
 
 
+
         // =====================================
         // 8. Docker Deployment
         // =====================================
@@ -243,30 +244,30 @@ pipeline {
                     echo "Container: $CONTAINER_NAME"
                     echo "=================================="
 
-                    // Pull latest image from Docker Hub
+                    # 1. Pull latest image from Docker Hub
 
                     docker pull "$IMAGE"
 
-                    // Stop and remove existing container
+                    # 2. Stop and remove existing container
 
                     docker rm -f "$CONTAINER_NAME" || true
 
-                    // Start new container
+                    # 3. Start new container
 
                     docker run -d \
                       --name "$CONTAINER_NAME" \
                       --restart unless-stopped \
-                      -p 8080:8080 \
+                      -p 8081:8081 \
                       "$IMAGE"
 
-                    // Verify container status
+                    # 4. Verify container status
 
                     sleep 5
 
                     docker ps \
                       --filter "name=$CONTAINER_NAME"
 
-                    // Verify container is running
+                    # 5. Verify container is running
 
                     RUNNING=$(docker inspect \
                       -f '{{.State.Running}}' \
@@ -286,7 +287,6 @@ pipeline {
             }
         }
 
-    }
 
 
     // =====================================
