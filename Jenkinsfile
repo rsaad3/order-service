@@ -25,7 +25,7 @@ pipeline {
         stage('Build and Test') {
 
             steps {
-        
+
                 echo 'Building application using Java 17'
 
                 withEnv([
@@ -51,6 +51,40 @@ pipeline {
                 }
             }
         }
+
+        stage('SonarQube Analysis') {
+                    steps {
+
+                        withSonarQubeEnv('SonarQube-Local') {
+
+                            withEnv([
+                                'JAVA_HOME=/opt/java/openjdk-17',
+                                'PATH+JAVA17=/opt/java/openjdk-17/bin'
+                            ]) {
+
+                                sh '''
+                                    ./mvnw -B sonar:sonar \
+                                      -Dsonar.projectKey=order-service \
+                                      -Dsonar.projectName="Order Service"
+                                '''
+                            }
+                        }
+                    }
+                }
+
+        stage('Quality Gate') {
+                    steps {
+
+                        timeout(time: 5, unit: 'MINUTES') {
+
+                            waitForQualityGate(
+                                abortPipeline: true
+                            )
+                        }
+                    }
+                }
+
+            }
 
         stage('Package Verification') {
             steps {
@@ -78,11 +112,12 @@ pipeline {
                 fingerprint: true
             )
 
+            echo 'Build and Quality Gate passed!'
             echo 'Pipeline completed successfully!'
         }
 
         failure {
-            echo 'Pipeline failed. Check the logs.'
+            echo 'Pipeline failed. Check build and SonarQube results.'
         }
     }
 }
