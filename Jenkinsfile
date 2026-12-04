@@ -72,13 +72,33 @@ pipeline {
     }
 
 
-        stage('Quality Gate') {
-            steps {
-                timeout(time: 5, unit: 'MINUTES') {
-                    waitForQualityGate(abortPipeline: true)
+        
+stage('Quality Gate') {
+    steps {
+        timeout(time: 5, unit: 'MINUTES') {
+            script {
+                def qualityGate = waitForQualityGate()
+
+                def status = qualityGate.status
+
+                // Display result in Jenkins Build page
+                currentBuild.description =
+                    "SonarQube Quality Gate: ${status}"
+
+                if (status == 'OK') {
+                    echo "SonarQube Quality Gate PASSED"
+
+                } else {
+                    currentBuild.description =
+                        "SonarQube Quality Gate: FAILED (${status})"
+
+                    error("SonarQube Quality Gate failed: ${status}")
                 }
             }
         }
+    }
+}
+
 
         stage('Package Verification') {
             steps {
