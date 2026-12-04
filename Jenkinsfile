@@ -257,7 +257,7 @@ pipeline {
                     docker run -d \
                       --name "$CONTAINER_NAME" \
                       --restart unless-stopped \
-                      -p 8080:8080 \
+                      -p 8081:8081 \
                       "$IMAGE"
 
                     # 4. Wait for container startup
