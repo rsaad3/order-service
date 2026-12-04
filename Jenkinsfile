@@ -39,7 +39,6 @@ pipeline {
 
         stage('Build and Test') {
             steps {
-
                 echo 'Building application using Java 17'
 
                 withEnv([
@@ -236,38 +235,39 @@ pipeline {
                     set -e
 
                     IMAGE="$DOCKER_IMAGE:$GIT_SHORT_SHA"
+
                     CONTAINER_NAME="enterprise-order-service"
 
                     echo "=================================="
-                    echo "Deploying Application"
+                    echo "Starting Deployment"
                     echo "Image: $IMAGE"
                     echo "Container: $CONTAINER_NAME"
                     echo "=================================="
 
-                    # 1. Pull latest image from Docker Hub
+                    # 1. Pull image from Docker Hub
 
                     docker pull "$IMAGE"
 
-                    # 2. Stop and remove existing container
+                    # 2. Remove existing container if exists
 
                     docker rm -f "$CONTAINER_NAME" || true
 
-                    # 3. Start new container
+                    # 3. Run new container
 
                     docker run -d \
                       --name "$CONTAINER_NAME" \
                       --restart unless-stopped \
-                      -p 8081:8081 \
+                      -p 8080:8080 \
                       "$IMAGE"
 
-                    # 4. Verify container status
+                    # 4. Wait for container startup
 
                     sleep 5
 
+                    # 5. Verify container status
+
                     docker ps \
                       --filter "name=$CONTAINER_NAME"
-
-                    # 5. Verify container is running
 
                     RUNNING=$(docker inspect \
                       -f '{{.State.Running}}' \
@@ -282,11 +282,15 @@ pipeline {
                         exit 1
                     fi
 
-                    echo "Docker Deployment completed successfully!"
+                    echo "=================================="
+                    echo "Deployment completed successfully!"
+                    echo "Application Port: 8080"
+                    echo "=================================="
                 '''
+
+                echo 'Docker Deployment completed successfully!'
             }
         }
-
     }
 
 
@@ -318,7 +322,7 @@ pipeline {
 
         failure {
 
-            echo 'Pipeline failed. Check build, SonarQube and Docker results.'
+            echo 'Pipeline failed. Check build, SonarQube, Docker and Deployment results.'
         }
     }
 }
